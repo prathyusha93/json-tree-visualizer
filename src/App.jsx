@@ -27,7 +27,7 @@ function JsonTreeVisualizer() {
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const { setCenter } = useReactFlow();
 
-  // Generate tree
+  // Generate JSON tree nodes & edges
   const generateTree = useCallback(() => {
     let parsed;
     try {
@@ -41,8 +41,8 @@ function JsonTreeVisualizer() {
     const nodesArray = [];
     const edgesArray = [];
 
-    // --- MODIFIED FUNCTION (auto spacing) ---
-    const traverse = (obj, parentId = null, path = "$", x = 0, y = 0, depth = 0) => {
+    // Recursive traversal to build tree
+    const traverse = (obj, parentId = null, path = "$", x = 0, y = 0) => {
       const id = `${idCounter++}`;
       let nodeColor = "#8b5cf6";
       let label = "";
@@ -83,7 +83,8 @@ function JsonTreeVisualizer() {
           id: `${parentId}-${id}`,
           source: parentId,
           target: id,
-          type: "straight", // keep lines straight
+          type: "straight",
+          style: { stroke: "#fff", strokeWidth: 2 },
         });
       }
 
@@ -92,15 +93,13 @@ function JsonTreeVisualizer() {
           ? obj.map((v, i) => [i, v])
           : Object.entries(obj);
 
-        // Adjust vertical spacing based on number of children
         const totalHeight = entries.length * 100;
         entries.forEach(([key, value], i) => {
           const offsetY = y - totalHeight / 2 + i * 120;
-          traverse(value, id, `${path}.${key}`, x + 250, offsetY, depth + 1);
+          traverse(value, id, `${path}.${key}`, x + 250, offsetY);
         });
       }
     };
-    // ----------------------------------------
 
     traverse(parsed);
     setNodes(nodesArray);
@@ -108,6 +107,7 @@ function JsonTreeVisualizer() {
     setMessage("✅ Tree generated successfully!");
   }, [jsonInput, setNodes, setEdges]);
 
+  // Clear all
   const handleClear = () => {
     setJsonInput("");
     setNodes([]);
@@ -116,16 +116,20 @@ function JsonTreeVisualizer() {
     setSearchTerm("");
   };
 
+  // 🔹 FIXED: Download Tree with connections visible
   const handleDownload = () => {
-    const element = document.querySelector(".react-flow");
-    toPng(element).then((dataUrl) => {
-      const link = document.createElement("a");
-      link.download = "json-tree.png";
-      link.href = dataUrl;
-      link.click();
-    });
+    const element = document.getElementById("reactflow-wrapper");
+    toPng(element, { backgroundColor: "#000" })
+      .then((dataUrl) => {
+        const link = document.createElement("a");
+        link.download = "json-tree.png";
+        link.href = dataUrl;
+        link.click();
+      })
+      .catch((err) => console.error("Image download failed:", err));
   };
 
+  // Search node by key/path/value
   const handleSearch = () => {
     const term = searchTerm.trim().toLowerCase();
     if (!term) {
@@ -166,6 +170,7 @@ function JsonTreeVisualizer() {
 
   return (
     <div style={{ display: "flex", height: "100vh" }}>
+      {/* LEFT PANEL */}
       <div
         style={{
           width: "30%",
@@ -238,7 +243,11 @@ function JsonTreeVisualizer() {
         <div style={{ color: "green", fontSize: "14px" }}>{message}</div>
       </div>
 
-      <div style={{ flex: 1, height: "100%" }}>
+      {/* RIGHT PANEL - ReactFlow */}
+      <div
+        id="reactflow-wrapper"
+        style={{ flex: 1, height: "100%", background: "#000" }}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
